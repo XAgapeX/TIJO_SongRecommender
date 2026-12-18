@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from typing import List
 from ..database.db_init import get_db

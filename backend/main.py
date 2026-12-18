@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database.db_init import engine, Base, ensure_user_columns
 from .routes import songs_route, predict_route, auth_route
-from .database.tables import users
+from .database.tables import users  # noqa: F401  # Register auth models before create_all.
 
 Base.metadata.create_all(bind=engine)
 ensure_user_columns()

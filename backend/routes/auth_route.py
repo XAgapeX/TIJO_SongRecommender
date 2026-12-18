@@ -87,12 +87,7 @@ def get_current_user(authorization: str | None = Header(default=None), db: Sessi
     return user
 
 
-@router.post("/register", response_model=RegistrationResponse)
-def register(http_request: Request, request: RegisterRequest, db: Session = Depends(get_db)):
-    if request.website:
-        raise HTTPException(status_code=400, detail="Nie udało się utworzyć konta")
-
-    client_ip = http_request.client.host if http_request.client else "unknown"
+def _record_registration_attempt(client_ip: str) -> None:
     now = time()
     attempts = [attempt for attempt in registration_attempts.get(client_ip, []) if now - attempt < 3600]
     if len(attempts) >= 5:
@@ -100,6 +95,8 @@ def register(http_request: Request, request: RegisterRequest, db: Session = Depe
     attempts.append(now)
     registration_attempts[client_ip] = attempts
 
+
+def _validate_registration_request(request: RegisterRequest) -> str:
     email = request.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(status_code=422, detail="Niepoprawny adres e-mail")
@@ -110,14 +107,31 @@ def register(http_request: Request, request: RegisterRequest, db: Session = Depe
         raise HTTPException(status_code=422, detail=password_error)
     if not request.terms_accepted:
         raise HTTPException(status_code=422, detail="Musisz zaakceptować regulamin i politykę prywatności")
+    return email
 
+
+def _normalize_username(username: str | None) -> str | None:
+    return username.strip() if username and username.strip() else None
+
+
+def _ensure_account_is_available(
+    db: Session,
+    email: str,
+    username: str | None,
+) -> None:
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="Konto o tym adresie e-mail już istnieje")
 
-    username = request.username.strip() if request.username and request.username.strip() else None
     if username and db.query(User).filter(User.username == username).first():
         raise HTTPException(status_code=409, detail="Nazwa użytkownika jest już zajęta")
 
+
+def _create_registered_user(
+    db: Session,
+    request: RegisterRequest,
+    email: str,
+    username: str | None,
+) -> str:
     verification_token = secrets.token_urlsafe(32)
     user = User(
         username=username,
@@ -131,7 +145,10 @@ def register(http_request: Request, request: RegisterRequest, db: Session = Depe
     db.add(user)
     db.commit()
     db.refresh(user)
+    return verification_token
 
+
+def _registration_response(email: str, verification_token: str) -> dict[str, str | None]:
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
     verification_url = f"{frontend_url}/verify-email?token={verification_token}"
     try:
@@ -144,6 +161,19 @@ def register(http_request: Request, request: RegisterRequest, db: Session = Depe
         "message": "Konto zostało utworzone. Sprawdź pocztę i potwierdź adres e-mail.",
         "verification_url": None if smtp_configured else verification_url,
     }
+
+
+@router.post("/register", response_model=RegistrationResponse)
+def register(http_request: Request, request: RegisterRequest, db: Session = Depends(get_db)):
+    if request.website:
+        raise HTTPException(status_code=400, detail="Nie udało się utworzyć konta")
+    client_ip = http_request.client.host if http_request.client else "unknown"
+    _record_registration_attempt(client_ip)
+    email = _validate_registration_request(request)
+    username = _normalize_username(request.username)
+    _ensure_account_is_available(db, email, username)
+    verification_token = _create_registered_user(db, request, email, username)
+    return _registration_response(email, verification_token)
 
 
 @router.post("/verify-email")
