@@ -47,11 +47,13 @@ Testy jednostkowe backendu znajdują się w katalogu `tests/`. Są napisane z u�
 głównego projektu:
 
 ```bash
+python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
 ```
 
-Obecny zakres obejmuje walidację i haszowanie haseł, uwierzytelnianie sesji,
-wyszukiwanie utworów oraz logikę rekomendacji.
+Zestaw zawiera testy jednostkowe walidacji haseł, uwierzytelniania,
+wyszukiwania utworów i logiki rekomendacji oraz testy integracyjne endpointów
+FastAPI z izolowaną bazą SQLite w pamięci.
 
 ## Dokumentacja API
 
