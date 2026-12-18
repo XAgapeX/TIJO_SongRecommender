@@ -42,7 +42,16 @@ Backend jest dostępny pod adresem `http://localhost:8000`, a frontend pod adres
 
 ## Testy
 
-Testy jednostkowe i integracyjne nie zostały jeszcze dodane. Sekcja zostanie uzupełniona po ich przygotowaniu.
+Testy jednostkowe backendu znajdują się w katalogu `tests/`. Są napisane z użyciem
+`unittest` i stosują konwencję Arrange-Act-Assert (AAA). Uruchom je z katalogu
+głównego projektu:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Obecny zakres obejmuje walidację i haszowanie haseł, uwierzytelnianie sesji,
+wyszukiwanie utworów oraz logikę rekomendacji.
 
 ## Dokumentacja API
 
